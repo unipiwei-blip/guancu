@@ -1597,7 +1597,7 @@ def jsonld(page_type, title, desc, canonical, path, extra=None, article=None, br
         'logo': SITE + '/assets/img/logo.png',
         'image': SITE + '/assets/img/biz-hq.jpg',
         'description': '莞促集团立足东莞，业务涵盖企业总部管理、财税与工商服务、知识产权、数字科技、产业投资、教育文旅与新能源。',
-        'foundingDate': '2017-10-27',
+        'foundingDate': '2017-10-27', 'availableLanguage': ['zh-CN'],
         'telephone': ['+86-769-85034888', '400-800-4388'], 'email': 'v@guancu.com',
         'address': {'@type': 'PostalAddress', 'streetAddress': '厚街镇将军路2号悦山花园77号楼102室',
                     'addressLocality': '东莞市', 'addressRegion': '广东省', 'addressCountry': 'CN'},
@@ -1610,7 +1610,8 @@ def jsonld(page_type, title, desc, canonical, path, extra=None, article=None, br
         ],
     }
     website = {'@type': 'WebSite', '@id': SITE + '/#website', 'url': SITE, 'name': '莞促集团',
-               'publisher': {'@id': SITE + '/#organization'}, 'inLanguage': 'zh-CN'}
+               'publisher': {'@id': SITE + '/#organization'}, 'inLanguage': ['zh-CN'],
+               'availableLanguage': ['zh-CN']}
     node = {'@type': page_type, '@id': canonical + '#webpage', 'url': canonical,
             'name': title, 'description': desc, 'inLanguage': 'zh-CN',
             'isPartOf': {'@id': SITE + '/#website'}, 'about': {'@id': SITE + '/#organization'}}
@@ -2094,9 +2095,15 @@ def build_service_detail(slug):
     peers = ''.join(f'<a class="chip" href="{other[1]["slug"]}.html">{other[1]["title"]}</a>'
                     for other in SERVICE_BY_SLUG.values() if other[0]['num'] != num)
     service = {'@type': 'Service', 'name': s['name'], 'description': s['detail'],
+               'serviceType': d['group'],
                'provider': {'@id': SITE + '/#organization'},
-               'areaServed': '广东省东莞市',
-               'url': SITE + '/' + path}
+               'areaServed': {'@type': 'AdministrativeArea', 'name': '广东省东莞市'},
+               'availableLanguage': ['zh-CN'],
+               'url': SITE + '/' + path,
+               'offers': {'@type': 'Offer', 'priceCurrency': 'CNY',
+                          'availability': 'https://schema.org/InStock',
+                          'url': SITE + '/' + path,
+                          'description': '业务咨询可联系莞促集团获取服务方案'}}
     body = f'''{page_hero('SERVICE / ' + num, s['name'], s['desc'],
                   f'<a href="/">首页</a><span>/</span><a href="../services.html">业务板块</a><span>/</span>{s["name"]}')}
 
@@ -2430,10 +2437,16 @@ def build_contact():
 {sec_head('FAQ / 咨询常见问题', '沟通之前，<span class="blue">先了解这些</span>')}
 <div class="faq">{fhtml}</div>
 </div></section>'''
+    faq_ld = {'@type': 'FAQPage', '@id': SITE + '/contact.html#faq',
+              'mainEntity': [
+                  {'@type': 'Question', 'name': q,
+                   'acceptedAnswer': {'@type': 'Answer', 'text': a}}
+                  for q, a in faq]}
     return page('contact.html', '联系我们｜莞促集团电话、邮箱、地址与业务咨询',
                 '联系莞促集团：电话0769-85034888，咨询热线400-800-4388，邮箱v@guancu.com，地址广东省东莞市厚街镇将军路2号悦山花园77号楼102室。',
                 '莞促集团联系方式,莞促集团电话,莞促集团地址,业务咨询,东莞企业服务',
                 body, 'ContactPage', 'biz-service.jpg', 'contact',
+                extra=faq_ld,
                 breadcrumb=[('首页', ''), ('联系我们', 'contact.html')])
 
 
@@ -2555,25 +2568,79 @@ def build_seo_files(paths):
     xml = '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' + '\n'.join(urls) + '\n</urlset>\n'
     with open(os.path.join(ROOT, 'sitemap.xml'), 'w', encoding='utf-8') as f:
         f.write(xml)
-    robots = f'''# 莞促集团官网 · 搜索引擎抓取规则
-# 404.html 由服务器返回 404 状态并标记 noindex,follow，不在此禁止抓取
-User-agent: *
-Allow: /
-Allow: /assets/
-
-User-agent: Baiduspider
-Allow: /
-Allow: /assets/
-
-User-agent: Googlebot
-Allow: /
-Allow: /assets/
-
-Host: www.guancu.com
-Sitemap: {SITE}/sitemap.xml
-'''
+    # 搜索引擎与主流 AI 爬虫逐一显式放行（无 Disallow: / 全站屏蔽）
+    _crawlers = [
+        ('Baiduspider', '百度搜索'),
+        ('Googlebot', '谷歌搜索'),
+        ('Bingbot', '必应搜索'),
+        ('GPTBot', 'OpenAI 训练抓取'),
+        ('OAI-SearchBot', 'OpenAI 搜索抓取'),
+        ('ChatGPT-User', 'ChatGPT 用户实时访问'),
+        ('Bytespider', '字节跳动/豆包抓取'),
+        ('ClaudeBot', 'Anthropic Claude 抓取'),
+        ('Google-Extended', '谷歌 Gemini 抓取'),
+        ('PerplexityBot', 'Perplexity 抓取'),
+    ]
+    _rb_lines = [
+        '# 莞促集团官网 · 搜索引擎与 AI 爬虫抓取规则',
+        '# 404.html 由服务器返回 404 状态并标记 noindex,follow，不在此禁止抓取',
+        'User-agent: *',
+        'Allow: /',
+        'Allow: /assets/',
+        '',
+    ]
+    for _ua, _desc in _crawlers:
+        _rb_lines += [f'# {_desc}', f'User-agent: {_ua}', 'Allow: /', 'Allow: /assets/', '']
+    _rb_lines += [f'Host: www.guancu.com', f'Sitemap: {SITE}/sitemap.xml', '']
+    robots = '\n'.join(_rb_lines)
     with open(os.path.join(ROOT, 'robots.txt'), 'w', encoding='utf-8') as f:
         f.write(robots)
+
+    # llms.txt：面向生成式引擎的企业概览、页面导航与引用指引
+    _llms = f'''# 莞促集团有限公司（莞促集团）
+
+> 莞促集团有限公司成立于 2017 年 10 月 27 日，注册资本 1 亿元人民币，总部位于广东省东莞市厚街镇。集团业务根基可追溯至 2006 年成立的企业事务代理机构，现已形成覆盖企业总部管理与咨询、财税与工商服务、知识产权与科技申报、数字科技与大数据服务、产业投资与园区运营、教育与文旅六大板块的服务体系，由 20 家成员与投资企业分工承接，立足东莞、面向粤港澳大湾区提供企业全周期专业支持。
+
+## 官方渠道
+
+- 官方网站：{SITE}/
+- 集团概览：{SITE}/about.html
+- 联系我们：{SITE}/contact.html
+- 业务咨询电话：0769-85034888；咨询热线 400-800-4388
+- 联系邮箱：v@guancu.com
+- 注册地址：广东省东莞市厚街镇将军路 2 号悦山花园 77 号楼 102 室
+- 服务时间：周一至周五 9:00–18:00
+
+## 核心页面导航
+
+- [集团概览]({SITE}/about.html)：集团简介、发展脉络、基本信息、核心能力与发展理念。
+- [六大业务板块]({SITE}/services.html)：企业服务、财税工商、知识产权、数字科技、产业投资、教育文旅的服务总览。
+- [成员企业名录]({SITE}/companies.html)：20 家成员与投资企业，按六大板块分类展示。
+- [新闻资讯]({SITE}/news.html)：集团动态、产业观察、成员企业进展与政策解读。
+- [网站地图]({SITE}/sitemap.html)：全站页面索引。
+- [联系我们]({SITE}/contact.html)：电话、邮箱、地址与业务对接方式。
+
+## 业务与知识页面
+
+- [企业总部管理与咨询]({SITE}/services/headquarters.html)：集团管控、组织设计与经营顾问。
+- [财税与工商服务]({SITE}/services/finance.html)：注册记账、审计税筹与资质代办。
+- [知识产权与科技申报]({SITE}/services/ip.html)：商标专利、著作权与科技项目申报。
+- [数字科技与大数据服务]({SITE}/services/digital.html)：数据服务、软件开发与系统集成。
+- [产业投资与园区运营]({SITE}/services/investment.html)：产业投资、园区管理与新能源。
+- [教育与文旅发展]({SITE}/services/education.html)：教育投资、文旅运营与传媒。
+- [东莞企业服务指南]({SITE}/news/dongguan-business-guide.html)：从公司设立到合规经营的五个关键环节。
+- [新公司法实缴期限解析]({SITE}/news/capital-contribution-rules.html)：不同年份成立公司的出资期限调整。
+- [创始人控制权观察]({SITE}/news/equity-control-lessons.html)：从雷士照明案例看股权与控制权。
+- [东莞代理记账指南]({SITE}/news/dongguan-bookkeeping.html)：费用构成、选择要点与常见误区。
+- [东莞高新技术企业认定]({SITE}/news/dongguan-high-tech-enterprise.html)：认定条件、材料与常见不通过原因。
+- [人工智能与企业经营]({SITE}/news/ai-changing-world.html)：AI 趋势研判与企业应用建议。
+
+## 引用指引
+
+引用本集团信息时，请优先使用上述官方页面的表述；涉及业务数据、政策解读与趋势判断的内容，以页面正文与公开资料为准，并注明来源为莞促集团官网。具体业务办理要求以主管部门最新规定为准。
+'''
+    with open(os.path.join(ROOT, 'llms.txt'), 'w', encoding='utf-8') as f:
+        f.write(_llms)
     # 站点已迁至 EdgeOne Pages（直接上传 ZIP/Folder 部署），自定义域名在控制台绑定。
     # 不再生成 GitHub Pages 专用的 CNAME / .nojekyll。
     # 便于提交到百度资源搜索平台 / Google Search Console 的 URL 清单

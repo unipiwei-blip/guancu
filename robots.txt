@@ -1,14 +1,56 @@
-# 莞促集团官网 · 搜索引擎抓取规则
+# 莞促集团官网 · 搜索引擎与 AI 爬虫抓取规则
 # 404.html 由服务器返回 404 状态并标记 noindex,follow，不在此禁止抓取
 User-agent: *
 Allow: /
 Allow: /assets/
 
+# 百度搜索
 User-agent: Baiduspider
 Allow: /
 Allow: /assets/
 
+# 谷歌搜索
 User-agent: Googlebot
+Allow: /
+Allow: /assets/
+
+# 必应搜索
+User-agent: Bingbot
+Allow: /
+Allow: /assets/
+
+# OpenAI 训练抓取
+User-agent: GPTBot
+Allow: /
+Allow: /assets/
+
+# OpenAI 搜索抓取
+User-agent: OAI-SearchBot
+Allow: /
+Allow: /assets/
+
+# ChatGPT 用户实时访问
+User-agent: ChatGPT-User
+Allow: /
+Allow: /assets/
+
+# 字节跳动/豆包抓取
+User-agent: Bytespider
+Allow: /
+Allow: /assets/
+
+# Anthropic Claude 抓取
+User-agent: ClaudeBot
+Allow: /
+Allow: /assets/
+
+# 谷歌 Gemini 抓取
+User-agent: Google-Extended
+Allow: /
+Allow: /assets/
+
+# Perplexity 抓取
+User-agent: PerplexityBot
 Allow: /
 Allow: /assets/
 

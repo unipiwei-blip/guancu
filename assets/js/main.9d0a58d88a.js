@@ -86,3 +86,13 @@
     document.body.removeChild(ta);
   }
 })();
+
+/* 首页唯一化：静态站无服务端 301，访问 /index.html 时用 history.replaceState 规范化为根路径。
+   canonical 已指向 https://www.guancu.com/；此处仅统一浏览器地址栏，不产生额外请求或跳转。 */
+(function(){
+  try {
+    if (location.pathname === '/index.html') {
+      history.replaceState(null, '', location.origin + '/' + location.search + location.hash);
+    }
+  } catch (e) {}
+})();
